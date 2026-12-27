@@ -72,7 +72,7 @@ pnpm lint:fix
 ## Deployment
 ```bash
 # Deploy to Cloudflare Workers
-pnpm deploy
+pnpm run deploy
 ```
 
 ## Git Workflow

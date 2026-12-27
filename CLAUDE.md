@@ -34,7 +34,7 @@ pnpm dev
 pnpm preview
 
 # Deploy to Cloudflare Workers
-pnpm deploy
+pnpm run deploy
 ```
 
 ### Testing
@@ -110,7 +110,7 @@ Request → worker.ts
           └─ /* → .output/server/index.mjs (Nuxt)
 ```
 
-**Key file**: `worker.ts:80-93` - WebSocket routing logic intercepts upgrade requests before they reach Nuxt.
+**Key file**: `worker.ts` - WebSocket routing logic (the `wsMatch` check) intercepts upgrade requests before they reach Nuxt.
 
 **Kill Switch**: The worker includes a master kill switch (`APP_ENABLED` flag) that returns a maintenance page (503) when disabled. Flag values are cached for 60 seconds to minimize KV reads.
 
@@ -147,7 +147,7 @@ Each room is a Durable Object instance that:
 
 The `usePokerRoom` composable handles:
 - WebSocket connection lifecycle
-- Auto-reconnection with exponential backoff (max 10 attempts)
+- Auto-reconnection with exponential backoff (`MAX_RECONNECT_ATTEMPTS`, currently 15)
 - Session persistence via localStorage
 - Client-side heartbeat responses (pong)
 
@@ -156,7 +156,7 @@ The `usePokerRoom` composable handles:
 2. Connect to WebSocket endpoint
 3. Send `join` message with name
 4. Receive `update` messages with room state
-5. On disconnect: exponential backoff (1s → 30s max delay)
+5. On disconnect: exponential backoff (1s → 60s max delay)
 
 ### Component Structure
 
@@ -246,6 +246,7 @@ When working on a GitHub issue, follow this standardized process:
 
 7. **Review and address feedback**
    - Check Claude Code review comments
+   - If the PR changes `.github/workflows/claude-code-review.yml`, the review action skips itself because the file differs from `main`, but `claude-review` still passes. That green check is not a review
    - Verify Cloudflare deployment succeeded
    - Address any critical issues found
    - Push additional commits if needed
@@ -293,13 +294,13 @@ Sessions are stored in two places:
 If sessions don't persist across page refreshes, check both mechanisms.
 
 ### WebSocket Routing
-The Nuxt API route at `server/api/room/[id]/ws.get.ts` is **NOT USED**. WebSocket requests are intercepted by `worker.ts` before reaching Nuxt. Do not modify the API route file.
+WebSocket requests are intercepted by `worker.ts` before reaching Nuxt, so there is no Nuxt API route for them.
 
 ### Heartbeat Management
 Always clean up heartbeat intervals in `webSocketClose()` to prevent memory leaks. The `heartbeatIntervals` Map tracks all active intervals.
 
 ### Reconnection Logic
-The client attempts reconnection with exponential backoff (max 10 attempts). After max attempts, the user must manually refresh. Consider showing a UI notification when max retries are reached.
+The client attempts reconnection with exponential backoff (max 15 attempts). After max attempts, the user must manually refresh. Consider showing a UI notification when max retries are reached.
 
 ## Code Patterns
 
@@ -383,7 +384,7 @@ const response = await stub.fetch(request)
 
 ### Manual Deployment
 ```bash
-pnpm deploy
+pnpm run deploy
 ```
 
 ### Monitoring
@@ -425,9 +426,9 @@ The `FLAGS_CACHE` KV namespace ID is **not committed** to version control for se
 ## File References
 
 When discussing code, use the pattern `file_path:line_number` for clarity:
-- `worker.ts:80-93` - WebSocket routing logic
-- `server/poker-room.ts:688-711` - Heartbeat implementation
-- `composables/usePokerRoom.ts:426-477` - Reconnection logic
+- `worker.ts` (`wsMatch`) - WebSocket routing logic
+- `server/poker-room.ts` (`startHeartbeat`) - Heartbeat implementation
+- `composables/usePokerRoom.ts` (`calculateReconnectDelay`) - Reconnection logic
 - `server/utils/config.ts` - Feature flag configuration
 
 ## Additional Context
